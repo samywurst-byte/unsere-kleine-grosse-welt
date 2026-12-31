@@ -19,6 +19,14 @@ export interface CourseDay {
   todo: string;
 }
 
+export interface CourseStory {
+  title: string;
+  /** Sätze mit Silbenstrichen; {held} wird durch den Namen ersetzt. */
+  lines: string[];
+}
+
+export interface CourseQuestion { q: string; yes: boolean }
+
 export interface CourseWeek {
   n: number;
   title: string;
@@ -31,6 +39,9 @@ export interface CourseWeek {
   /** Tipp, wenn es leicht geht / wenn es hakt. */
   easy: string;
   hard: string;
+  /** Lesefest-Wochen in Teil 2: eigene Fragen und Geschichte (Teil 1 nutzt COURSE_QUESTIONS und COURSE_STORY). */
+  questions?: CourseQuestion[];
+  story?: CourseStory;
 }
 
 const w = (s: string): CourseWord[] => s.trim().split(/\s+/).map((t) => {
@@ -132,7 +143,7 @@ export const COURSE_WEEKS: CourseWeek[] = [
 ];
 
 /** Fragen für die Wiederholungswoche: Ja oder nein? Nur mit Lauten des Kurses, außer dem Signalwort „ein“ (lesen Eltern mit). */
-export const COURSE_QUESTIONS: { q: string; yes: boolean }[] = [
+export const COURSE_QUESTIONS: CourseQuestion[] = [
   { q: 'Ist Tee nass?', yes: true },
   { q: 'Ist Sa-lat li-la?', yes: false },
   { q: 'Ist To-ma-te rot?', yes: true },
@@ -142,7 +153,7 @@ export const COURSE_QUESTIONS: { q: string; yes: boolean }[] = [
 ];
 
 /** Mini-Geschichte für die letzte Woche. {held} ist der Name des Kindes, wenn er mit den Kurslauten lesbar ist, sonst Ti-mo. */
-export const COURSE_STORY = {
+export const COURSE_STORY: CourseStory = {
   title: 'Am See',
   lines: [
     '{held} ist mit O-ma am See.',

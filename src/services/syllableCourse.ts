@@ -1,4 +1,5 @@
-import { COURSE_QUESTIONS, COURSE_STORY, COURSE_WEEKS, type CourseWeek, type CourseWord } from '../data/syllableCourse';
+import { COURSE_QUESTIONS, COURSE_STORY, COURSE_WEEKS, type CourseQuestion, type CourseStory, type CourseWeek, type CourseWord } from '../data/syllableCourse';
+import { COURSE2_WEEKS } from '../data/syllableCourse2';
 import { canRead } from './projects';
 import { plain } from './reading';
 import { openSyllables, syllableCards, syllableCarpet, type SyllableCard } from './syllables';
@@ -11,6 +12,13 @@ import { seededRandom } from './learningPack';
 
 type Rnd = () => number;
 
+/** Beide Teile hintereinander: Teil 1 Wochen 1 bis 6, Teil 2 Wochen 7 bis 19. */
+export const ALL_WEEKS: CourseWeek[] = [...COURSE_WEEKS, ...COURSE2_WEEKS];
+
+export type CoursePart = 1 | 2;
+export const partWeeks = (part: CoursePart): CourseWeek[] => (part === 1 ? COURSE_WEEKS : COURSE2_WEEKS);
+export const LAST_WEEK_OF_PART: Record<CoursePart, number> = { 1: 6, 2: 19 };
+
 function shuffle<T>(items: T[], rnd: Rnd): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
@@ -22,17 +30,25 @@ function shuffle<T>(items: T[], rnd: Rnd): T[] {
 
 /** Laute, die bis einschließlich Woche n eingeführt sind. */
 export function knownUntil(n: number): string[] {
-  return COURSE_WEEKS.filter((w) => w.n <= n).flatMap((w) => w.letters);
+  return ALL_WEEKS.filter((w) => w.n <= n).flatMap((w) => w.letters);
 }
 
 /** Alle Wörter bis einschließlich Woche n (für Memory und den Silbenweg der letzten Woche). */
 export function wordsUntil(n: number): CourseWord[] {
   const seen = new Set<string>();
-  return COURSE_WEEKS.filter((w) => w.n <= n).flatMap((w) => w.words).filter((w) => !seen.has(w.w) && !!seen.add(w.w));
+  return ALL_WEEKS.filter((w) => w.n <= n).flatMap((w) => w.words).filter((w) => !seen.has(w.w) && !!seen.add(w.w));
 }
 
 /** Kleine Wörter, die Eltern mitlesen dürfen, auch wenn ihr Laut (EI) noch nicht dran war. */
 export const HELPER_WORDS = ['ein'];
+
+/** Fragen und Geschichte einer Lesefest-Woche (Woche 6 aus Teil 1, sonst aus der Woche selbst). */
+export function weekQuestions(n: number): CourseQuestion[] {
+  return n === 6 ? COURSE_QUESTIONS : ALL_WEEKS.find((w) => w.n === n)?.questions ?? [];
+}
+export function weekStory(n: number): CourseStory {
+  return n === 6 ? COURSE_STORY : ALL_WEEKS.find((w) => w.n === n)?.story ?? COURSE_STORY;
+}
 
 /** Ist jedes Wort im Satz mit den Kurslauten lesbar (außer Hilfswörtern)? */
 export function sentenceReadable(sentence: string, known: string[]): boolean {
@@ -41,16 +57,16 @@ export function sentenceReadable(sentence: string, known: string[]): boolean {
 }
 
 /** Name als Held der Geschichte: nur wenn er mit den Kurslauten lesbar ist (Ta-ro ja, Ta-a-vi nicht). */
-export function storyHero(name: string | undefined): string {
-  const all = knownUntil(99);
+export function storyHero(name: string | undefined, upTo = 6): string {
+  const all = knownUntil(upTo);
   const hyphenated = name?.trim();
   if (hyphenated && canRead(plain(hyphenated), all)) return hyphenated;
   return 'Ti-mo';
 }
 
-export function storyLines(name?: string): string[] {
-  const hero = storyHero(name);
-  return COURSE_STORY.lines.map((l) => l.replace(/\{held\}/g, hero));
+export function storyLines(name?: string, week = 6): string[] {
+  const hero = storyHero(name, week);
+  return weekStory(week).lines.map((l) => l.replace(/\{held\}/g, hero));
 }
 
 export interface WeekPlan {
@@ -71,7 +87,7 @@ export interface WeekPlan {
 const PATH_FIELDS = 22;
 
 export function planWeek(n: number, name?: string): WeekPlan {
-  const week = COURSE_WEEKS.find((w) => w.n === n);
+  const week = ALL_WEEKS.find((w) => w.n === n);
   if (!week) throw new Error(`Woche ${n} gibt es nicht.`);
   const rnd = seededRandom(`silbenkurs|${n}`);
   const known = knownUntil(n);
@@ -85,7 +101,7 @@ export function planWeek(n: number, name?: string): WeekPlan {
   const noPic = week.words.filter((w) => !w.ill);
   const readWords = [...withPic.slice(0, 4), ...noPic].slice(0, 7);
   // Im Kurs mit eigenem Namen: Woche 5 bekommt den Namen als Lesewort, wenn er jetzt lesbar ist
-  const hero = name ? storyHero(name) : undefined;
+  const hero = name ? storyHero(name, n) : undefined;
   if (hero && hero !== 'Ti-mo' && canRead(plain(hero), known) && !canRead(plain(hero), knownUntil(n - 1)) && readWords.every((w) => w.w !== hero)) {
     if (readWords.length >= 7) readWords.pop();
     readWords.push({ w: hero });

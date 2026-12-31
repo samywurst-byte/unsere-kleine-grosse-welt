@@ -1,12 +1,12 @@
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument } from 'pdf-lib';
 import { LETTERS, type LetterInfo } from '../data/readingCurriculum';
-import { COURSE_QUESTIONS, COURSE_STORY, COURSE_WEEKS, type CourseWeek } from '../data/syllableCourse';
+import { COURSE_STORY, COURSE_WEEKS, type CourseWeek } from '../data/syllableCourse';
 import { soundAnimal } from '../data/syllableMethod';
 import { ILLUSTRATIONS } from '../data/illustrations';
 import { seededRandom } from './learningPack';
 import { plain } from './reading';
-import { planWeek, storyLines, type WeekPlan } from './syllableCourse';
+import { LAST_WEEK_OF_PART, partWeeks, planWeek, storyLines, weekQuestions, weekStory, type CoursePart, type WeekPlan } from './syllableCourse';
 import { drawLetterArt, hasLetterArt } from './letterArt';
 import {
   BAND, BLACK, CAP, CW, H, LINE, M, MUTED, SYL, W, Y, box, cap, colorWord, dice, hline, illustration,
@@ -20,18 +20,24 @@ import {
  */
 
 export const COURSE_TITLE = 'Silben lesen lernen in 30 Tagen';
+export const COURSE2_TITLE = 'Alle Buchstaben lesen';
+const titleOf = (part: CoursePart) => (part === 1 ? COURSE_TITLE : `${COURSE2_TITLE} (Silbenkurs Teil 2)`);
 
 export interface CourseOptions {
   /** Name des Kindes, mit Silbenstrich (Ta-ro). Ohne Namen entsteht die neutrale Fassung. */
   name?: string;
-  /** Nur diese Wochen (1 bis 6); ohne Angabe das ganze Paket mit Anleitung. */
+  /** Nur diese Wochen; ohne Angabe das ganze Paket mit Anleitung. */
   weeks?: number[];
+  /** Teil 1 (Wochen 1 bis 6, Standard) oder Teil 2 (Wochen 7 bis 19, alle übrigen Buchstaben). */
+  part?: CoursePart;
 }
 
 type Page = { draw: (c: Ctx) => void; label: string };
 
 const letterInfo = (upper: string): LetterInfo => LETTERS.find((l) => l.upper === upper)!;
 const animalOf = (upper: string) => soundAnimal(upper, letterInfo(upper).word);
+const NEUTER = ['Nashorn', 'Zebra', 'Schaf', 'Pferd', 'Küken', 'Äffchen', 'Eichhörnchen'];
+const article = (animal: string) => (NEUTER.includes(animal) ? 'das' : /e$/.test(animal) || ['Robbe', 'Gans'].includes(animal) ? 'die' : 'den');
 const displayName = (name?: string) => (name ? plain(name.trim()) : '');
 
 // ------------------------------------------------------------- Bausteine
@@ -138,22 +144,25 @@ function guidePage(c: Ctx) {
   paragraph(c, 'Am besten wochenweise drucken. Silbenkarten und Memory gern auf dickeres Papier. Bunt drucken lohnt sich wegen der blauen und roten Silben, schwarzweiß geht aber auch (Bögen, Punkte und Ringe zeigen es dann).', M, t + 18, 11, CW);
 }
 
-function overviewPage(c: Ctx) {
-  let t = title(c, 'Die 6 Wochen auf einen Blick');
+function overviewPage(c: Ctx, part: CoursePart = 1) {
+  const weeks = partWeeks(part);
+  let t = title(c, `Die ${weeks.length} Wochen auf einen Blick`);
   t += 14;
   const cols = [M, M + 64, M + 200, M + 420];
   ['Woche', 'Neue Laute', 'Lauttiere', 'Spiel'].forEach((h, i) => text(c, h, cols[i], t, 11, { font: c.bold }));
   hline(c, M, W - M, t + 6, { color: LINE });
   t += 26;
   const gameName = { path: 'Silbenweg', bingo: 'Silbenbingo', memory: 'Wörter-Memory' };
-  for (const wk of COURSE_WEEKS) {
+  const rowH = part === 1 ? 30 : 24;
+  for (const wk of weeks) {
     text(c, `${wk.n}`, cols[0] + 14, t, 13, { font: c.bold });
-    text(c, wk.letters.length ? wk.letters.join('  ') : 'alles wiederholen', cols[1], t, wk.letters.length ? 15 : 11, { font: wk.letters.length ? c.school : c.regular });
-    text(c, wk.letters.length ? wk.letters.map((l) => animalOf(l).animal).join(', ') : 'Lesefest und Geschichte', cols[2], t, 11);
-    text(c, wk.n === 6 ? 'Silbenweg mit Wörtern' : gameName[wk.game], cols[3], t, 11);
+    text(c, wk.letters.length ? wk.letters.map((l) => letterInfo(l).upper.length > 1 ? cap(l) : l).join('  ') : 'alles wiederholen', cols[1], t, wk.letters.length ? 15 : 11, { font: wk.letters.length ? c.school : c.regular });
+    text(c, wk.letters.length ? wk.letters.map((l) => animalOf(l).animal).join(', ') : 'Lesefest und Geschichte', cols[2], t, wk.letters.length > 2 ? 9.5 : 11);
+    text(c, !wk.letters.length ? 'Silbenweg mit Wörtern' : gameName[wk.game], cols[3], t, 11);
     hline(c, M, W - M, t + 10, { color: BAND });
-    t += 30;
+    t += rowH;
   }
+  if (part === 2) return;
   t += 16;
   text(c, 'Alle Lauttiere und Gebärden', M, t, 13.5, { font: c.bold });
   t += 12;
@@ -166,11 +175,12 @@ function overviewPage(c: Ctx) {
   }
 }
 
-function caterpillarPage(c: Ctx, name?: string) {
-  title(c, name ? `${displayName(name)}s Leseraupe` : 'Meine Leseraupe', 'Nach jedem Lerntag darfst du einen Kreis ausmalen. Jede Reihe ist eine Woche. Am Ende wartet die Urkunde!');
+function caterpillarPage(c: Ctx, name?: string, weeks = COURSE_WEEKS, more = false) {
+  const COURSE_WEEKS = weeks;
+  title(c, name ? `${displayName(name)}s Leseraupe` : 'Meine Leseraupe', more ? 'Weiter geht es! Nach jedem Lerntag einen Kreis ausmalen.' : 'Nach jedem Lerntag darfst du einen Kreis ausmalen. Jede Reihe ist eine Woche. Am Ende wartet die Urkunde!');
   const top = 196;
-  const rowH = 96;
-  const r = 30;
+  const rowH = Math.min(96, (H - 110 - top) / COURSE_WEEKS.length);
+  const r = Math.min(30, rowH * 0.34);
   const step = (CW - 120) / 4;
   // Kopf
   const hx = M + 34;
@@ -185,12 +195,12 @@ function caterpillarPage(c: Ctx, name?: string) {
   COURSE_WEEKS.forEach((wk, row) => {
     const t = top + 50 + row * rowH;
     text(c, `Woche ${wk.n}`, M, t - r - 6, 10, { font: c.bold, color: MUTED });
-    text(c, wk.letters.length ? wk.letters.join(' ') : 'Lesefest', M, t - r + 8, 10, { color: MUTED });
+    text(c, wk.letters.length ? wk.letters.map((l) => (l.length > 1 ? cap(l) : l)).join(' ') : 'Lesefest', M, t - r + 8, 10, { color: MUTED });
     for (let d = 0; d < 5; d++) {
       const k = row % 2 === 0 ? d : 4 - d;
       const x = M + 110 + k * step;
       c.page.drawCircle({ x, y: Y(t), size: r, borderColor: BLACK, borderWidth: 1.6 });
-      text(c, `${row * 5 + d + 1}`, x, t + 6, 15, { font: c.bold, color: LINE, align: 'center' });
+      text(c, `${(wk.n - 1) * 5 + d + 1}`, x, t + r * 0.2, r * 0.5, { font: c.bold, color: LINE, align: 'center' });
     }
     // Verbindung zur nächsten Reihe
     if (row < COURSE_WEEKS.length - 1) {
@@ -200,9 +210,13 @@ function caterpillarPage(c: Ctx, name?: string) {
   });
 }
 
-function soundWallPage(c: Ctx, name?: string) {
-  title(c, name ? `${displayName(name)}s Lautwand` : 'Meine Lautwand', 'Statt einer Anlauttabelle mit allen Buchstaben: nur die Laute aus dem Kurs, in der Reihenfolge, in der sie kommen. Das Tier steckt im Buchstaben. Aufhängen und Laute, die noch nicht dran waren, mit einem Zettel abdecken. Jede Woche wird aufgedeckt.');
-  const letters = COURSE_WEEKS.flatMap((w) => w.letters.map((l) => ({ l, n: w.n })));
+function soundWallPage(c: Ctx, name?: string, letters = COURSE_WEEKS.flatMap((w) => w.letters.map((l) => ({ l, n: w.n }))), sheet = 0, sheets = 1) {
+  const intro = sheet > 0
+    ? `Fortsetzung (Blatt ${sheet + 1} von ${sheets}). Neben die anderen Blätter hängen und erst aufdecken, wenn der Laut dran war.`
+    : letters[0]?.n > 6
+      ? 'Die Lautwand wächst weiter: Diese Blätter neben die Lautwand aus Teil 1 hängen. Laute, die noch nicht dran waren, mit einem Zettel abdecken. Wo kein Tier im Buchstaben steckt, malt das Kind sein eigenes Merkbild hinein, das hilft dem Gedächtnis genauso.'
+      : 'Statt einer Anlauttabelle mit allen Buchstaben: nur die Laute aus dem Kurs, in der Reihenfolge, in der sie kommen. Das Tier steckt im Buchstaben. Aufhängen und Laute, die noch nicht dran waren, mit einem Zettel abdecken. Jede Woche wird aufgedeckt.';
+  title(c, name ? `${displayName(name)}s Lautwand` : 'Meine Lautwand', intro);
   const cols = 4;
   const top = 172;
   const cw = CW / cols;
@@ -212,16 +226,25 @@ function soundWallPage(c: Ctx, name?: string) {
     const t = top + Math.floor(i / cols) * ch;
     roundRect(c, x + 4, t + 4, cw - 8, ch - 8, { color: LINE, border: 0.8 });
     const s = Math.min(cw * 0.58, ch * 0.42);
-    drawLetterArt(c, l, x + cw / 2 - s / 2, t + 46, s, 1.6);
     const li = letterInfo(l);
     const a = animalOf(l);
-    text(c, a.animal, x + 16, t + ch - 30, 13, { font: c.bold });
+    if (hasLetterArt(l)) drawLetterArt(c, l, x + cw / 2 - s / 2, t + 46, s, 1.6);
+    else {
+      let size = s * 1.05;
+      while (c.school.widthOfTextAtSize(li.upper, size) > cw - 30) size -= 4;
+      outlineText(c, li.upper, x + cw / 2 - c.school.widthOfTextAtSize(li.upper, size) / 2, t + 46 + size * CAP, size, 1.6);
+    }
+    const room = cw - 40 - c.school.widthOfTextAtSize(li.lower, 34);
+    let ns = 13;
+    while (c.bold.widthOfTextAtSize(a.animal, ns) > room && ns > 8) ns -= 0.5;
+    text(c, a.animal, x + 16, t + ch - 30, ns, { font: c.bold });
     text(c, a.sound.split(',')[0], x + 16, t + ch - 15, 10, { color: MUTED });
     text(c, li.lower, x + cw - 18, t + ch - 16, 34, { font: c.school, align: 'right' });
     text(c, `Woche ${n}`, x + 14, t + 20, 8.5, { color: MUTED });
     star(c, x + cw - 20, t + 18, 8);
   });
-  // letztes Feld: Platz für den nächsten Laut
+  // letztes Feld: Platz für den nächsten Laut (nur in Teil 1)
+  if (letters[0]?.n > 6 || letters.length >= 12) return;
   const i = letters.length;
   const x = M + (i % cols) * cw;
   const t = top + Math.floor(i / cols) * ch;
@@ -229,19 +252,18 @@ function soundWallPage(c: Ctx, name?: string) {
   paragraph(c, 'Der nächste Laut: Malt das Tier selbst in den Buchstaben!', x + 16, t + ch / 2 - 10, 10.5, cw - 32, { color: MUTED });
 }
 
-function flashCardsPage(c: Ctx) {
-  title(c, 'Buchstaben-Blitz', 'Karten ohne Bilder: Jetzt erkennt das Kind den Buchstaben selbst. Nur Karten der Laute nehmen, die schon dran waren. Eine Minute lang: Karte zeigen, das Kind sagt den Laut (mmm, nicht em). Gewusst: auf den Ich-kann-Stapel. Noch unsicher: morgen wieder dabei.');
-  const letters = COURSE_WEEKS.flatMap((w) => w.letters);
-  const cards = letters.flatMap((l) => [letterInfo(l).upper, letterInfo(l).lower]);
+function flashCardsPage(c: Ctx, cards = COURSE_WEEKS.flatMap((w) => w.letters).flatMap((l) => [letterInfo(l).upper, letterInfo(l).lower]), more = false) {
+  title(c, 'Buchstaben-Blitz', more ? 'Weitere Karten: zu den anderen in den Umschlag. Doppellaute (ei, au, sch ...) bleiben auf einer Karte, weil sie zusammen einen Laut machen.' : 'Karten ohne Bilder: Jetzt erkennt das Kind den Buchstaben selbst. Nur Karten der Laute nehmen, die schon dran waren. Eine Minute lang: Karte zeigen, das Kind sagt den Laut (mmm, nicht em). Gewusst: auf den Ich-kann-Stapel. Noch unsicher: morgen wieder dabei.');
   const cols = 4;
   const top = 160;
   const cw = CW / cols;
-  const ch = (H - 50 - top) / Math.ceil(cards.length / cols);
+  const ch = (H - 50 - top) / Math.max(6, Math.ceil(cards.length / cols));
   cards.forEach((s, i) => {
     const x = M + (i % cols) * cw;
     const t = top + Math.floor(i / cols) * ch;
     c.page.drawRectangle({ x, y: Y(t + ch), width: cw, height: ch, borderColor: LINE, borderWidth: 0.8, borderDashArray: [5, 4] });
-    const size = ch * 0.62;
+    let size = ch * 0.62;
+    while (c.school.widthOfTextAtSize(s, size) > cw - 16) size -= 2;
     text(c, s, x + cw / 2, t + ch * 0.72, size, { font: c.school, align: 'center' });
   });
 }
@@ -282,12 +304,13 @@ function weekPlanPage(c: Ctx, p: WeekPlan, name?: string) {
   paragraph(c, wk.hard, M + half + 22, t + 34, 9.8, half - 20);
 }
 
-function soundAnimalsPage(c: Ctx, wk: CourseWeek) {
-  title(c, `Lauttiere: ${wk.letters.join(', ')}`, 'Lautspruch sagen und Gebärde machen. Wo steckt das Tier im Buchstaben? Die großen Buchstaben mit dem Finger nachfahren oder ausmalen. Kein Stift nötig.', `Woche ${wk.n}`);
+function soundAnimalsPage(c: Ctx, wk: CourseWeek, only?: string[]) {
+  const letters = only ?? wk.letters;
+  title(c, `Lauttiere: ${letters.map((l) => (l.length > 1 ? cap(l) : l)).join(', ')}`, 'Lautspruch sagen und Gebärde machen. Wo steckt das Tier im Buchstaben? Die großen Buchstaben mit dem Finger nachfahren oder ausmalen. Kein Stift nötig.', `Woche ${wk.n}`);
   const top = 122;
-  const n = wk.letters.length;
+  const n = Math.max(2, letters.length);
   const ph = (H - 50 - top) / n;
-  wk.letters.forEach((l, i) => {
+  letters.forEach((l, i) => {
     const t = top + i * ph;
     const li = letterInfo(l);
     const a = animalOf(l);
@@ -303,7 +326,7 @@ function soundAnimalsPage(c: Ctx, wk: CourseWeek) {
     else if (a.illustration && ILLUSTRATIONS.get(a.illustration)) illustration(c, a.illustration, ix, t + 12, is, 2);
     else {
       roundRect(c, ix, t + 12, is, is, { color: LINE, dash: [4, 3], border: 0.8 });
-      paragraph(c, `Male ${/e$/.test(a.animal) || a.animal === 'Robbe' ? 'die' : a.animal === 'Nashorn' ? 'das' : 'den'} ${a.animal}.`, ix + 10, t + 12 + is / 2 - 6, 10, is - 20, { color: MUTED });
+      paragraph(c, `Male ${article(a.animal)} ${a.animal}.`, ix + 10, t + 12 + is / 2 - 6, 10, is - 20, { color: MUTED });
     }
     const as = 22;
     const aw = c.school.widthOfTextAtSize(a.animal, as);
@@ -346,8 +369,10 @@ function carpetPage(c: Ctx, p: WeekPlan) {
   const cw = CW / cols;
   const ch = Math.min(72, (H - 150 - top) / rows);
   roundRect(c, M, top, CW, rows * ch + 8, { color: LINE, border: 0.8 });
+  const longest = Math.max(...p.carpet.flat().map((syl) => c.school.widthOfTextAtSize(syl, 38)));
+  const carpetSize = Math.min(38, 38 * (cw - 14) / longest);
   p.carpet.forEach((row, r) => row.forEach((syl, k) => {
-    const size = 38;
+    const size = carpetSize;
     const w = c.school.widthOfTextAtSize(syl, size);
     colorWord(c, syl, M + k * cw + (cw - w) / 2, top + 4 + r * ch + ch * 0.62, size, { start: (r + k) % 2 });
   }));
@@ -449,9 +474,14 @@ function pathPage(c: Ctx, p: WeekPlan) {
     if (f.startsWith('#')) {
       const l = f.slice(1);
       const a = animalOf(l);
-      outlineText(c, l, x + 10, t + fh / 2 + 16, 36, 1.4);
-      text(c, a.animal, x + 48, t + fh / 2 - 2, 11, { font: c.bold });
-      text(c, 'Gebärde!', x + 48, t + fh / 2 + 14, 10, { color: MUTED });
+      const disp = l.length > 1 ? cap(l) : l;
+      let ls = 36;
+      while (c.school.widthOfTextAtSize(disp, ls) > 40) ls -= 2;
+      outlineText(c, disp, x + 8, t + fh / 2 + 6 + ls * 0.3, ls, 1.2);
+      let as = 11;
+      while (c.bold.widthOfTextAtSize(a.animal, as) > fw - 56 && as > 7) as -= 0.5;
+      text(c, a.animal, x + 52, t + fh / 2 - 2, as, { font: c.bold });
+      text(c, 'Gebärde!', x + 52, t + fh / 2 + 14, 10, { color: MUTED });
       return;
     }
     let size = words ? 26 : 34;
@@ -498,11 +528,11 @@ function memoryPage(c: Ctx, p: WeekPlan) {
   });
 }
 
-function questionsPage(c: Ctx) {
-  title(c, 'Ja oder nein?', 'Lies die Frage Silbe für Silbe. Bei kleinen Wörtern wie ist und ein darf Mama helfen. Kreuze an: ja oder nein?', 'Woche 6');
+function questionsPage(c: Ctx, n = 6) {
+  title(c, 'Ja oder nein?', n === 6 ? 'Lies die Frage Silbe für Silbe. Bei kleinen Wörtern wie ist und ein darf Mama helfen. Kreuze an: ja oder nein?' : 'Lies die Frage Silbe für Silbe. Kreuze an: ja oder nein?', `Woche ${n}`);
   const top = 160;
   const rh = 90;
-  COURSE_QUESTIONS.forEach((q, i) => {
+  weekQuestions(n).forEach((q, i) => {
     const t = top + i * rh;
     roundRect(c, M, t, CW, rh - 14, { color: LINE, border: 0.8 });
     let size = 30;
@@ -516,14 +546,16 @@ function questionsPage(c: Ctx) {
   });
 }
 
-function storyPage(c: Ctx, name?: string) {
-  title(c, `Meine erste Geschichte: ${COURSE_STORY.title}`, 'Lies Silbe für Silbe, Mama oder Papa hilft dir. Morgen liest du schon ein Stück mehr allein.', 'Woche 6');
+function storyPage(c: Ctx, name?: string, n = 6) {
+  title(c, n === 6 ? `Meine erste Geschichte: ${COURSE_STORY.title}` : `Geschichte: ${weekStory(n).title}`, 'Lies Silbe für Silbe, Mama oder Papa hilft dir. Morgen liest du schon ein Stück mehr allein.', `Woche ${n}`);
+  const lines = storyLines(name, n);
   let t = 170;
-  for (const line of storyLines(name)) {
-    let size = 28;
+  const step = lines.length > 8 ? 46 : 52;
+  for (const line of lines) {
+    let size = lines.length > 8 ? 26 : 28;
     while (sentence(c, line, 0, 0, size, false) > CW) size -= 2;
     sentence(c, line, M, t, size);
-    t += 52;
+    t += step;
   }
   t += 6;
   const bh = H - 60 - t;
@@ -533,17 +565,19 @@ function storyPage(c: Ctx, name?: string) {
   }
 }
 
-function certificatePage(c: Ctx, name?: string) {
+function certificatePage(c: Ctx, name?: string, part: CoursePart = 1) {
   roundRect(c, M - 10, 50, CW + 20, H - 110, { r: 20, border: 3 });
   roundRect(c, M, 60, CW, H - 130, { r: 16, border: 0.8, color: LINE });
   text(c, 'Urkunde', W / 2, 150, 46, { font: c.bold, align: 'center' });
   for (let k = 0; k < 5; k++) star(c, W / 2 - 100 + k * 50, 200, 16);
   if (name) text(c, displayName(name), W / 2, 300, 44, { font: c.school, align: 'center' });
   else hline(c, M + 80, W - M - 80, 300, { color: LINE });
-  text(c, 'kann jetzt Silben lesen!', W / 2, 360, 24, { font: c.bold, align: 'center' });
-  const word = 'Sil-ben-pro-fi';
+  text(c, part === 1 ? 'kann jetzt Silben lesen!' : 'kann jetzt alle Buchstaben lesen!', W / 2, 360, 24, { font: c.bold, align: 'center' });
+  const word = part === 1 ? 'Sil-ben-pro-fi' : 'Le-se-held';
   colorWord(c, word, W / 2 - sylWidth(c, word, 56) / 2, 460, 56);
-  paragraph(c, '30 Tage gelernt, gelacht und gelesen: Maus, Affe, Oktopus, Löwe, Igel, Esel, Seehund, Nashorn, Uhu, Robbe und Tiger sind jetzt deine Freunde.', M + 50, 520, 13, CW - 100);
+  paragraph(c, part === 1
+    ? '30 Tage gelernt, gelacht und gelesen: Maus, Affe, Oktopus, Löwe, Igel, Esel, Seehund, Nashorn, Uhu, Robbe und Tiger sind jetzt deine Freunde.'
+    : 'Vom Wal bis zur Qualle: Alle Lauttiere sind jetzt deine Freunde. Du kannst jedes Wort lesen, Silbe für Silbe. Jetzt warten Geschichten auf dich!', M + 50, 520, 13, CW - 100);
   illustration(c, 'maus', M + 40, 600, 90, 1.8);
   illustration(c, 'loewe', W - M - 130, 600, 90, 1.8);
   hline(c, M + 160, M + 300, 690, { color: LINE });
@@ -554,25 +588,88 @@ function certificatePage(c: Ctx, name?: string) {
 
 // ------------------------------------------------------------- Zusammenbauen
 
+function cover2Page(c: Ctx, name?: string) {
+  roundRect(c, M - 10, 40, CW + 20, H - 90, { r: 18, color: LINE, border: 1.2 });
+  text(c, 'Silbenkurs Teil 2', W / 2, 110, 18, { font: c.bold, align: 'center', color: MUTED });
+  text(c, COURSE2_TITLE, W / 2, 160, 34, { font: c.bold, align: 'center' });
+  const word = 'Le-se-held';
+  colorWord(c, word, W / 2 - sylWidth(c, word, 84) / 2, 280, 84);
+  text(c, '10 Minuten am Tag · 13 Wochen · immer gemeinsam', W / 2, 330, 14, { align: 'center' });
+  const ills = ['fisch', 'haus', 'baum', 'apfel', 'socke'];
+  const s = 80;
+  const gap = (CW - ills.length * s) / (ills.length - 1);
+  ills.forEach((id, i) => illustration(c, id, M + i * (s + gap), 370, s, 1.8));
+  text(c, name ? `für ${displayName(name)}` : 'für', W / 2 - (name ? 0 : 120), 530, 30, { font: c.school, align: name ? 'center' : 'left' });
+  if (!name) hline(c, W / 2 - 60, W / 2 + 140, 534, { color: LINE });
+  const t = 590;
+  text(c, 'Was drin ist', M + 20, t, 13, { font: c.bold });
+  bullets(c, [
+    'alle Buchstaben nach M A O L I E S N U R T: von W und F bis ß, Qu und X',
+    'Doppellaute (ei, au, eu), sch, ch, ie und die Pünktchen-Laute ä, ö, ü',
+    'zwei Lesefeste mit Geschichten, am Ende die Urkunde',
+  ], t + 4, 11, CW - 40, M + 20);
+  text(c, 'Wie in Teil 1: Schere, Würfel, Spielfiguren, Knöpfe und der Umschlag mit den Silbenkarten.', W / 2, H - 70, 10, { color: MUTED, align: 'center' });
+}
+
+function guide2Page(c: Ctx) {
+  let t = title(c, 'Für Mama und Papa: Was in Teil 2 neu ist');
+  t = paragraph(c, 'Der Rhythmus bleibt gleich: fünf Tage pro Woche, je etwa 10 Minuten, immer gemeinsam. Vor jedem Tag alle bekannten Lauttiere kurz mit Gebärde begrüßen, auch die aus Teil 1. Neu ist, dass jetzt auch Laute kommen, die man nicht lang klingen lassen kann, und Laute aus mehreren Buchstaben.', M, t + 6, 11.5, CW) + 14;
+  text(c, 'Drei Sorten neuer Laute', M, t, 13.5, { font: c.bold });
+  t = bullets(c, [
+    'Kurze Laute (p, d, k, b, g): Sie können nicht rutschen, sie hüpfen zum Silbenmacher. Wichtig ist, nur den Laut zu sagen, ohne „e“ danach: p, nicht pe. Sonst wird aus P + A ein „pe-a“.',
+    'Ein Laut aus zwei oder drei Buchstaben (ei, au, eu, ie, sch, ch): Die Buchstaben halten sich an der Hand. Auf Karten und im Teppich stehen sie immer zusammen.',
+    'Pünktchen-Laute (ä, ö, ü): Zwei Punkte verändern den Laut. Am besten mit dem Spiegel üben, die Lippen machen den Unterschied.',
+  ], t + 4, 11) + 12;
+  text(c, 'Tempo', M, t, 13.5, { font: c.bold });
+  t = bullets(c, [
+    'Manche Wochen haben drei oder vier neue Laute. Geht es zu schnell, einfach eine Woche länger machen: Die Laute müssen nicht alle bis zum Sommer perfekt sitzen.',
+    'Ein Laut sitzt, wenn das Kind ihn auf der Blitzkarte ohne Bild in etwa drei Sekunden sagt. Diese Karten jeden Tag eine Minute mischen, auch die alten.',
+    'Die Lesefeste (Woche 11 und 19) sind zum Festigen da. Hier wird eine Geschichte mehrmals gelesen: Wiederholtes Lesen macht nachweislich flüssiger.',
+  ], t + 4, 11) + 12;
+  text(c, 'Die Lautwand wächst', M, t, 13.5, { font: c.bold });
+  t = paragraph(c, 'Die Lautwand aus Teil 1 bekommt drei neue Blätter. Wo das Tier schon im Buchstaben steckt, ist es fertig. Bei den Doppellauten und Pünktchen-Lauten malt das Kind sein eigenes Merkbild hinein. Auch selbst erfundene Merkbilder helfen dem Gedächtnis gut. Abdecken, was noch nicht dran war.', M, t + 18, 11, CW) + 14;
+  text(c, 'Wenn die Schule etwas anderes macht', M, t, 13.5, { font: c.bold });
+  paragraph(c, 'Viele Schulen arbeiten mit einer Anlauttabelle und eigenen Lautbildern. Das ist kein Problem: Laute bleiben Laute. Wenn ihr die Fibel der Schule kennt, sagt dem Kind einfach, dass das Tier dort anders heißt.', M, t + 18, 11, CW);
+}
+
 export function coursePages(opts: CourseOptions = {}): Page[] {
   const { name } = opts;
-  const weeks = opts.weeks?.length ? opts.weeks : COURSE_WEEKS.map((w) => w.n);
+  const part = opts.part ?? 1;
+  const own = partWeeks(part);
+  const weeks = opts.weeks?.length ? opts.weeks : own.map((w) => w.n);
   const full = !opts.weeks?.length;
   const pages: Page[] = [];
-  if (full) {
+  if (full && part === 1) {
     pages.push({ label: 'Titel', draw: (c) => coverPage(c, name) });
     pages.push({ label: 'Anleitung', draw: guidePage });
-    pages.push({ label: 'Überblick', draw: overviewPage });
+    pages.push({ label: 'Überblick', draw: (c) => overviewPage(c) });
     pages.push({ label: 'Leseraupe', draw: (c) => caterpillarPage(c, name) });
     pages.push({ label: 'Lautwand', draw: (c) => soundWallPage(c, name) });
-    pages.push({ label: 'Buchstaben-Blitz', draw: flashCardsPage });
+    pages.push({ label: 'Buchstaben-Blitz', draw: (c) => flashCardsPage(c) });
+  }
+  if (full && part === 2) {
+    pages.push({ label: 'Titel', draw: (c) => cover2Page(c, name) });
+    pages.push({ label: 'Anleitung', draw: guide2Page });
+    pages.push({ label: 'Überblick', draw: (c) => overviewPage(c, 2) });
+    pages.push({ label: 'Leseraupe', draw: (c) => caterpillarPage(c, name, own.slice(0, 6)) });
+    pages.push({ label: 'Leseraupe', draw: (c) => caterpillarPage(c, name, own.slice(6), true) });
+    const letters = own.flatMap((w) => w.letters.map((l) => ({ l, n: w.n })));
+    const sheets = Math.ceil(letters.length / 12);
+    for (let k = 0; k < sheets; k++) pages.push({ label: 'Lautwand', draw: (c) => soundWallPage(c, name, letters.slice(k * 12, k * 12 + 12), k, sheets) });
+    const cards = own.flatMap((w) => w.letters).flatMap((l) => [letterInfo(l).upper.length > 1 ? cap(l) : letterInfo(l).upper, letterInfo(l).lower])
+      .filter((x, i, all) => all.indexOf(x) === i);
+    for (let k = 0; k * 24 < cards.length; k++) pages.push({ label: 'Buchstaben-Blitz', draw: (c) => flashCardsPage(c, cards.slice(k * 24, k * 24 + 24), part === 2 && k > 0) });
   }
   for (const n of weeks) {
     const p = planWeek(n, name);
     const wk = p.week;
     pages.push({ label: `Woche ${n}`, draw: (c) => weekPlanPage(c, p, name) });
     if (wk.letters.length) {
-      pages.push({ label: `Woche ${n}`, draw: (c) => soundAnimalsPage(c, wk) });
+      if (wk.letters.length > 3) {
+        const half = Math.ceil(wk.letters.length / 2);
+        pages.push({ label: `Woche ${n}`, draw: (c) => soundAnimalsPage(c, wk, wk.letters.slice(0, half)) });
+        pages.push({ label: `Woche ${n}`, draw: (c) => soundAnimalsPage(c, wk, wk.letters.slice(half)) });
+      } else pages.push({ label: `Woche ${n}`, draw: (c) => soundAnimalsPage(c, wk) });
       pages.push({ label: `Woche ${n}`, draw: (c) => carpetPage(c, p) });
       pages.push({ label: `Woche ${n}`, draw: (c) => cardsPage(c, p) });
       pages.push({ label: `Woche ${n}`, draw: (c) => wordsPage(c, p) });
@@ -580,10 +677,10 @@ export function coursePages(opts: CourseOptions = {}): Page[] {
     } else {
       pages.push({ label: `Woche ${n}`, draw: (c) => carpetPage(c, p) });
       pages.push({ label: `Woche ${n}`, draw: (c) => wordsPage(c, p, 'Lange Wörter') });
-      pages.push({ label: `Woche ${n}`, draw: questionsPage });
-      pages.push({ label: `Woche ${n}`, draw: (c) => storyPage(c, name) });
+      pages.push({ label: `Woche ${n}`, draw: (c) => questionsPage(c, n) });
+      pages.push({ label: `Woche ${n}`, draw: (c) => storyPage(c, name, n) });
       pages.push({ label: `Woche ${n}`, draw: (c) => pathPage(c, p) });
-      pages.push({ label: 'Urkunde', draw: (c) => certificatePage(c, name) });
+      if (n === LAST_WEEK_OF_PART[1] || n === LAST_WEEK_OF_PART[2]) pages.push({ label: 'Urkunde', draw: (c) => certificatePage(c, name, n === LAST_WEEK_OF_PART[1] ? 1 : 2) });
     }
   }
   return pages;
@@ -592,7 +689,7 @@ export function coursePages(opts: CourseOptions = {}): Page[] {
 export async function renderSyllableCourse(fonts: WorksheetFonts, opts: CourseOptions = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
-  doc.setTitle(COURSE_TITLE);
+  doc.setTitle(titleOf(opts.part ?? 1));
   doc.setLanguage('de-DE');
   const [regular, bold, school] = await Promise.all([
     doc.embedFont(fonts.regular, { subset: true }),
@@ -604,7 +701,7 @@ export async function renderSyllableCourse(fonts: WorksheetFonts, opts: CourseOp
     const page = doc.addPage([W, H]);
     const c: Ctx = { page, regular, bold, school };
     p.draw(c);
-    text(c, `${COURSE_TITLE} · ${p.label}`, M, H - 22, 8.5, { color: MUTED });
+    text(c, `${titleOf(opts.part ?? 1)} · ${p.label}`, M, H - 22, 8.5, { color: MUTED });
     text(c, `Seite ${i + 1} von ${pages.length}`, W - M, H - 22, 8.5, { color: MUTED, align: 'right' });
   });
   return doc.save();

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { COURSE_QUESTIONS, COURSE_STORY, COURSE_WEEKS } from '../src/data/syllableCourse';
+import { COURSE2_WEEKS } from '../src/data/syllableCourse2';
 import { SOUND_ANIMALS } from '../src/data/syllableMethod';
 import { canRead } from '../src/services/projects';
 import { plain } from '../src/services/reading';
@@ -52,5 +53,38 @@ describe('Silbenkurs in 30 Tagen', () => {
     const bytes = await renderSyllableCourse({ regular: f('andika-regular.ttf'), bold: f('andika-bold.ttf'), school: f('grundschrift.ttf') }, { name: 'Ta-ro' });
     const doc = await PDFDocument.load(bytes);
     expect(doc.getPageCount()).toBe(43);
+  });
+});
+
+describe('Silbenkurs Teil 2: alle Buchstaben', () => {
+  it('führt jeden Buchstaben des Lesepfads genau einmal ein (außer Y)', async () => {
+    const { LETTERS } = await import('../src/data/readingCurriculum');
+    const all = knownUntil(19);
+    expect(new Set(all).size).toBe(all.length);
+    const missing = LETTERS.map((l) => l.upper).filter((u) => !all.includes(u));
+    expect(missing).toEqual(['Y']);
+    for (const l of all) expect(!!SOUND_ANIMALS[l] || ['ß', 'X', 'C'].includes(l), l).toBe(true);
+  });
+
+  it('nutzt in jeder Woche nur Laute, die schon eingeführt sind', () => {
+    for (const wk of COURSE2_WEEKS) {
+      const known = knownUntil(wk.n);
+      expect(wk.days, `Woche ${wk.n}`).toHaveLength(5);
+      for (const w of wk.words) expect(canRead(plain(w.w), known), `${w.w} in Woche ${wk.n}`).toBe(true);
+      const p = planWeek(wk.n, 'Ta-ro');
+      for (const s of p.carpet.flat()) expect(canRead(s, known), `${s} in Woche ${wk.n}`).toBe(true);
+      for (const card of p.cards) expect(canRead(card.text, known), card.text).toBe(true);
+      for (const f of p.path.filter((x) => !x.startsWith('#'))) expect(canRead(plain(f), known), f).toBe(true);
+      for (const q of wk.questions ?? []) expect(sentenceReadable(q.q, known), q.q).toBe(true);
+      for (const l of wk.story ? storyLines('Ta-ro', wk.n) : []) expect(sentenceReadable(l, known), l).toBe(true);
+    }
+  });
+
+  it('baut Teil 2 als eigenes PDF', async () => {
+    const pages = coursePages({ part: 2 });
+    expect(pages.length).toBeGreaterThan(80);
+    const f = (n: string) => readFileSync(`public/fonts/${n}`);
+    const bytes = await renderSyllableCourse({ regular: f('andika-regular.ttf'), bold: f('andika-bold.ttf'), school: f('grundschrift.ttf') }, { name: 'Ta-ro', part: 2 });
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(pages.length);
   });
 });
