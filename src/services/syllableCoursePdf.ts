@@ -42,7 +42,7 @@ const displayName = (name?: string) => (name ? plain(name.trim()) : '');
 
 // ------------------------------------------------------------- Bausteine
 
-function title(c: Ctx, s: string, instruction?: string, tag?: string): number {
+export function title(c: Ctx, s: string, instruction?: string, tag?: string): number {
   let size = 24;
   const tw = tag ? CW - 120 : CW;
   while (c.bold.widthOfTextAtSize(s, size) > tw && size > 14) size -= 1;
@@ -60,7 +60,7 @@ function sylWidth(c: Ctx, word: string, size: number) {
 }
 
 /** Satz mit bunten Silbenwörtern; Satzzeichen schwarz. Gibt die Breite zurück. */
-function sentence(c: Ctx, s: string, x: number, baselineTop: number, size: number, draw = true): number {
+export function sentence(c: Ctx, s: string, x: number, baselineTop: number, size: number, draw = true): number {
   let cx = x;
   const space = c.school.widthOfTextAtSize(' ', size) * 1.4;
   for (const token of s.split(/\s+/).filter(Boolean)) {
@@ -74,7 +74,7 @@ function sentence(c: Ctx, s: string, x: number, baselineTop: number, size: numbe
   return cx - space - x;
 }
 
-function bullets(c: Ctx, items: string[], top: number, size = 11, width = CW, x = M): number {
+export function bullets(c: Ctx, items: string[], top: number, size = 11, width = CW, x = M): number {
   let t = top;
   for (const it of items) t = paragraph(c, `•  ${it}`, x, t + size, size, width) - size * 0.3 + 4;
   return t;

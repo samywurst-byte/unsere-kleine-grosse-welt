@@ -209,7 +209,7 @@ function noPencilBox(c: Ctx, letters: LetterInfo[], top: number, height: number)
 
 // ------------------------------------------------------------- Kopf und Fuß
 
-function header(c: Ctx, title: string, instruction: string | undefined, withName: boolean): number {
+export function header(c: Ctx, title: string, instruction: string | undefined, withName: boolean): number {
   const titleWidth = withName ? CW - 200 : CW;
   let size = 24;
   while (c.bold.widthOfTextAtSize(title, size) > titleWidth && size > 14) size -= 1;
@@ -711,7 +711,7 @@ export function dice(c: Ctx, k: number, x: number, top: number, size: number) {
 }
 
 /** Zehnerfeld (2 × 5); die ersten `filled` Kreise sind ausgemalt. */
-function tenFrame(c: Ctx, x: number, top: number, cell: number, filled = 0) {
+export function tenFrame(c: Ctx, x: number, top: number, cell: number, filled = 0) {
   for (let i = 0; i < 10; i++) {
     const col = i % 5;
     const row = Math.floor(i / 5);
@@ -725,7 +725,7 @@ function tenFrame(c: Ctx, x: number, top: number, cell: number, filled = 0) {
 }
 
 /** Aufgabenzeile: Text und leere Kästchen nebeneinander. Gibt die Breite zurück. */
-function taskRow(c: Ctx, parts: TaskPart[], x: number, baselineTop: number, size: number, draw = true): number {
+export function taskRow(c: Ctx, parts: TaskPart[], x: number, baselineTop: number, size: number, draw = true): number {
   const boxW = size * 2;
   const boxH = size * 1.5;
   let cx = x;
@@ -743,7 +743,7 @@ function taskRow(c: Ctx, parts: TaskPart[], x: number, baselineTop: number, size
   return cx - x;
 }
 
-function mathPage(c: Ctx, title: string, spec: MathSpec) {
+export function mathPage(c: Ctx, title: string, spec: MathSpec) {
   switch (spec.kind) {
     case 'dice-match': return diceMatch(c, title, spec);
     case 'digit-trace': return digitTrace(c, title, spec);
