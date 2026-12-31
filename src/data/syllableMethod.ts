@@ -54,10 +54,13 @@ export const SOUND_ANIMALS: Record<string, SoundAnimal> = {
   ST: { animal: 'Storch', sound: 'scht, am Wortanfang', rhyme: 'Der Storch stakst: scht, scht.', sign: 'Auf einem Bein stehen wie ein Storch.' },
   SP: { animal: 'Spinne', sound: 'schp, am Wortanfang', rhyme: 'Die Spinne spinnt: schp.', sign: 'Die Finger krabbeln wie eine Spinne über den Arm.' },
   PF: { animal: 'Pferd', sound: 'pf, wie ein Prusten', rhyme: 'Das Pferd prustet: pf!', sign: 'Mit den Lippen prusten und die Hand davor halten.' },
+  C: { animal: 'Schnecke', inside: true, sound: 'k, als ck nach einem kurzen Laut', rhyme: 'Die Schnecke kriecht: ck, ck.', sign: 'Der Zeigefinger kriecht ganz langsam über den Tisch.' },
+  X: { animal: 'Hexe', inside: true, sound: 'ks, zwei Laute schnell hintereinander', rhyme: 'Die Hexe hext: ks, ks!', sign: 'Mit dem Zeigefinger zaubern wie mit einem Zauberstab.' },
+  ß: { animal: 'Strauß', inside: true, sound: 'sss, scharf, ohne Summen', rhyme: 'Der Strauß saust los: sss!', sign: 'Zwei Finger rennen schnell über den Tisch.' },
   QU: { animal: 'Qualle', sound: 'kw, wie in „quaken“', rhyme: 'Die Qualle quatscht: kw, kw.', sign: 'Die Hand öffnet und schließt sich wie eine schwimmende Qualle.' },
 };
 
-/** Fallback für Buchstaben ohne eigenes Lauttier (ß, C, X, Y): das Bildwort des Buchstabens. */
+/** Fallback für Buchstaben ohne eigenes Lauttier (Y): das Bildwort des Buchstabens. */
 export function soundAnimal(upper: string, word: string): SoundAnimal {
   return SOUND_ANIMALS[upper] ?? { animal: word, sound: `den Laut wie in „${word}“`, rhyme: `${word}: hör genau hin!`, sign: 'Eine eigene Bewegung ausdenken und jedes Mal dazu machen.' };
 }

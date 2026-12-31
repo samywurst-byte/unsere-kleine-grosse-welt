@@ -26,30 +26,30 @@ export interface WorksheetFonts {
   school: ArrayBuffer | Uint8Array;
 }
 
-const W = 595.28;
-const H = 841.89;
-const M = 40;
-const CW = W - 2 * M;
+export const W = 595.28;
+export const H = 841.89;
+export const M = 40;
+export const CW = W - 2 * M;
 
-const BLACK = rgb(0, 0, 0);
-const WHITE = rgb(1, 1, 1);
-const TRACE = rgb(0.68, 0.68, 0.68);
+export const BLACK = rgb(0, 0, 0);
+export const WHITE = rgb(1, 1, 1);
+export const TRACE = rgb(0.68, 0.68, 0.68);
 /** Zweite Stufe beim Nachspuren: kaum noch zu sehen. */
-const FAINT = rgb(0.86, 0.86, 0.86);
-const MUTED = rgb(0.4, 0.4, 0.4);
-const LINE = rgb(0.55, 0.55, 0.55);
-const BAND = rgb(0.93, 0.93, 0.93);
+export const FAINT = rgb(0.86, 0.86, 0.86);
+export const MUTED = rgb(0.4, 0.4, 0.4);
+export const LINE = rgb(0.55, 0.55, 0.55);
+export const BAND = rgb(0.93, 0.93, 0.93);
 /** Silbenfarben: erste Silbe blau, zweite rot, dann wieder blau. Bögen zeigen die Silben auch im Schwarzweißdruck. */
-const BLUE = rgb(0.05, 0.3, 0.78);
-const RED = rgb(0.84, 0.1, 0.12);
-const SYL = [BLUE, RED];
+export const BLUE = rgb(0.05, 0.3, 0.78);
+export const RED = rgb(0.84, 0.1, 0.12);
+export const SYL = [BLUE, RED];
 
 /** Maße der Grundschrift relativ zur Schriftgröße (aus der Schriftdatei: Versalhöhe 935, x-Höhe 520, Unterlänge 440 je 1000). */
-const CAP = 0.935;
+export const CAP = 0.935;
 const XH = 0.52;
 const DESC = 0.44;
 
-interface Ctx {
+export interface Ctx {
   page: PDFPage;
   regular: PDFFont;
   bold: PDFFont;
@@ -57,14 +57,14 @@ interface Ctx {
 }
 
 /** y von oben gemessen in PDF-Koordinaten (von unten) umrechnen. */
-const Y = (top: number) => H - top;
+export const Y = (top: number) => H - top;
 
 // ------------------------------------------------------------- Grundbausteine
 
 /** Die Schriften haben kein echtes Minuszeichen (U+2212); der Halbgeviertstrich sieht gleich aus. */
 const glyphs = (s: string) => s.replace(/\u2212/g, '\u2013');
 
-function text(c: Ctx, raw: string, x: number, top: number, size: number, opts: { font?: PDFFont; color?: RGB; align?: 'left' | 'center' | 'right' } = {}) {
+export function text(c: Ctx, raw: string, x: number, top: number, size: number, opts: { font?: PDFFont; color?: RGB; align?: 'left' | 'center' | 'right' } = {}) {
   const font = opts.font ?? c.regular;
   const s = glyphs(raw);
   const width = font.widthOfTextAtSize(s, size);
@@ -73,7 +73,7 @@ function text(c: Ctx, raw: string, x: number, top: number, size: number, opts: {
   return width;
 }
 
-function wrap(s: string, font: PDFFont, size: number, width: number): string[] {
+export function wrap(s: string, font: PDFFont, size: number, width: number): string[] {
   const lines: string[] = [];
   let line = '';
   for (const word of s.split(/\s+/)) {
@@ -85,20 +85,20 @@ function wrap(s: string, font: PDFFont, size: number, width: number): string[] {
 }
 
 /** Absatz mit Umbruch, gibt die nächste freie Zeile (von oben) zurück. */
-function paragraph(c: Ctx, s: string, x: number, top: number, size: number, width: number, opts: { font?: PDFFont; color?: RGB } = {}): number {
+export function paragraph(c: Ctx, s: string, x: number, top: number, size: number, width: number, opts: { font?: PDFFont; color?: RGB } = {}): number {
   const lines = wrap(s, opts.font ?? c.regular, size, width);
   lines.forEach((l, i) => text(c, l, x, top + i * size * 1.3, size, opts));
   return top + lines.length * size * 1.3;
 }
 
-function hline(c: Ctx, x1: number, x2: number, top: number, opts: { thickness?: number; color?: RGB; dash?: number[] } = {}) {
+export function hline(c: Ctx, x1: number, x2: number, top: number, opts: { thickness?: number; color?: RGB; dash?: number[] } = {}) {
   c.page.drawLine({
     start: { x: x1, y: Y(top) }, end: { x: x2, y: Y(top) },
     thickness: opts.thickness ?? 0.6, color: opts.color ?? BLACK, dashArray: opts.dash,
   });
 }
 
-function roundRect(c: Ctx, x: number, top: number, w: number, h: number, opts: { r?: number; border?: number; dash?: number[]; fill?: RGB; color?: RGB } = {}) {
+export function roundRect(c: Ctx, x: number, top: number, w: number, h: number, opts: { r?: number; border?: number; dash?: number[]; fill?: RGB; color?: RGB } = {}) {
   const r = opts.r ?? 10;
   c.page.drawSvgPath(
     `M ${r} 0 L ${w - r} 0 Q ${w} 0 ${w} ${r} L ${w} ${h - r} Q ${w} ${h} ${w - r} ${h} L ${r} ${h} Q 0 ${h} 0 ${h - r} L 0 ${r} Q 0 0 ${r} 0 Z`,
@@ -106,12 +106,12 @@ function roundRect(c: Ctx, x: number, top: number, w: number, h: number, opts: {
   );
 }
 
-function box(c: Ctx, x: number, top: number, size: number) {
+export function box(c: Ctx, x: number, top: number, size: number) {
   c.page.drawRectangle({ x, y: Y(top + size), width: size, height: size, borderColor: BLACK, borderWidth: 1 });
 }
 
 /** Strichzeichnung in ein Quadrat zeichnen (Kante `size`, linke obere Ecke x/top). */
-function illustration(c: Ctx, id: string | undefined, x: number, top: number, size: number, lineWidth = 2) {
+export function illustration(c: Ctx, id: string | undefined, x: number, top: number, size: number, lineWidth = 2) {
   const ill = id ? ILLUSTRATIONS.get(id) : undefined;
   if (!ill) return;
   const scale = size / 100;
@@ -128,7 +128,7 @@ function illustration(c: Ctx, id: string | undefined, x: number, top: number, si
 }
 
 /** Buchstaben als Umriss (weiß gefüllt, schwarz umrandet) zum Ausmalen oder Nachfahren mit dem Finger. */
-function outlineText(c: Ctx, s: string, x: number, baselineTop: number, size: number, stroke = 1.6) {
+export function outlineText(c: Ctx, s: string, x: number, baselineTop: number, size: number, stroke = 1.6) {
   c.page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.FillAndOutline), setStrokingRgbColor(0, 0, 0), setLineWidth(stroke));
   c.page.drawText(s, { x, y: Y(baselineTop), size, font: c.school, color: WHITE });
   c.page.pushOperators(popGraphicsState());
@@ -137,7 +137,7 @@ function outlineText(c: Ctx, s: string, x: number, baselineTop: number, size: nu
 // ------------------------------------------------------------- Lineatur
 
 /** Vierlinien-Schreibzeile wie in der ersten Klasse: Oberlinie, Mittelband (grau), Grundlinie, Unterlinie. */
-function lineature(c: Ctx, x: number, baselineTop: number, width: number, capH: number) {
+export function lineature(c: Ctx, x: number, baselineTop: number, width: number, capH: number) {
   const size = capH / CAP;
   const xh = size * XH;
   const desc = size * DESC;
@@ -209,7 +209,7 @@ function noPencilBox(c: Ctx, letters: LetterInfo[], top: number, height: number)
 
 // ------------------------------------------------------------- Kopf und Fuß
 
-function header(c: Ctx, title: string, instruction: string | undefined, withName: boolean): number {
+export function header(c: Ctx, title: string, instruction: string | undefined, withName: boolean): number {
   const titleWidth = withName ? CW - 200 : CW;
   let size = 24;
   while (c.bold.widthOfTextAtSize(title, size) > titleWidth && size > 14) size -= 1;
@@ -702,7 +702,7 @@ const PIPS: Record<number, [number, number][]> = {
 };
 
 /** Würfelbild in einem Quadrat (linke obere Ecke x/top). */
-function dice(c: Ctx, k: number, x: number, top: number, size: number) {
+export function dice(c: Ctx, k: number, x: number, top: number, size: number) {
   roundRect(c, x, top, size, size, { r: size * 0.16, border: 1.4 });
   const step = size * 0.28;
   for (const [col, row] of PIPS[k] ?? []) {
@@ -711,7 +711,7 @@ function dice(c: Ctx, k: number, x: number, top: number, size: number) {
 }
 
 /** Zehnerfeld (2 × 5); die ersten `filled` Kreise sind ausgemalt. */
-function tenFrame(c: Ctx, x: number, top: number, cell: number, filled = 0) {
+export function tenFrame(c: Ctx, x: number, top: number, cell: number, filled = 0) {
   for (let i = 0; i < 10; i++) {
     const col = i % 5;
     const row = Math.floor(i / 5);
@@ -725,7 +725,7 @@ function tenFrame(c: Ctx, x: number, top: number, cell: number, filled = 0) {
 }
 
 /** Aufgabenzeile: Text und leere Kästchen nebeneinander. Gibt die Breite zurück. */
-function taskRow(c: Ctx, parts: TaskPart[], x: number, baselineTop: number, size: number, draw = true): number {
+export function taskRow(c: Ctx, parts: TaskPart[], x: number, baselineTop: number, size: number, draw = true): number {
   const boxW = size * 2;
   const boxH = size * 1.5;
   let cx = x;
@@ -743,7 +743,7 @@ function taskRow(c: Ctx, parts: TaskPart[], x: number, baselineTop: number, size
   return cx - x;
 }
 
-function mathPage(c: Ctx, title: string, spec: MathSpec) {
+export function mathPage(c: Ctx, title: string, spec: MathSpec) {
   switch (spec.kind) {
     case 'dice-match': return diceMatch(c, title, spec);
     case 'digit-trace': return digitTrace(c, title, spec);
@@ -1056,7 +1056,7 @@ function syllableText(c: Ctx, hyphenated: string, x: number, top: number, width:
   return base + size * 0.6;
 }
 
-function star(c: Ctx, cx: number, centerTop: number, r: number) {
+export function star(c: Ctx, cx: number, centerTop: number, r: number) {
   const pts: string[] = [];
   for (let k = 0; k < 10; k++) {
     const rr = k % 2 === 0 ? r : r * 0.45;
@@ -1191,7 +1191,7 @@ const sylWidth = (c: Ctx, word: string, size: number) => c.school.widthOfTextAtS
  * Silbenwort in Blau und Rot im Wechsel, mit Silbenbögen in derselben Farbe. Gibt die Breite zurück.
  * `start` verschiebt die Farbe (für einzelne Silben im Teppich).
  */
-function colorWord(c: Ctx, word: string, x: number, baselineTop: number, size: number, opts: { arcs?: boolean; start?: number } = {}): number {
+export function colorWord(c: Ctx, word: string, x: number, baselineTop: number, size: number, opts: { arcs?: boolean; start?: number } = {}): number {
   let cx = x;
   word.split('-').forEach((syl, i) => {
     const color = SYL[(i + (opts.start ?? 0)) % 2];
@@ -1334,7 +1334,7 @@ function syllableCarpetPage(c: Ctx, spec: Extract<PageSpec, { kind: 'syllable-ca
   }
 }
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
 function syllableCardsPage(c: Ctx, spec: Extract<PageSpec, { kind: 'syllable-cards' }>) {
   header(c, 'Silbenkarten', 'Für Mama oder Papa: an den gestrichelten Linien ausschneiden. Blaue Karten (mit Punkt) sind erste Silben, rote Karten (mit Ring) zweite. Legt daraus Wörter und lest sie laut. Quatschwörter sind ausdrücklich erlaubt!', true);

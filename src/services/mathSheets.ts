@@ -59,7 +59,7 @@ const task = (text: string): TaskPart[] => [text, null];
 const MINUS = '−';
 const TIMES = '·';
 
-function packets(goalId: string, rnd: Rnd): MathSpec | null {
+export function packets(goalId: string, rnd: Rnd): MathSpec | null {
   const n = 24;
   switch (goalId) {
     case 'math.add10':
@@ -112,7 +112,7 @@ function packets(goalId: string, rnd: Rnd): MathSpec | null {
   }
 }
 
-function numberWalls(stage: number, rnd: Rnd): MathSpec {
+export function numberWalls(stage: number, rnd: Rnd): MathSpec {
   const max = stage <= 4 ? 10 : stage === 5 ? 20 : 100;
   const walls: (number | null)[][][] = [];
   for (let i = 0; i < 6; i++) {
@@ -276,7 +276,7 @@ function stories(stage: number, row: number | undefined, rnd: Rnd): MathSpec {
   return { kind: 'story', stories: out };
 }
 
-function taskFamilies(max: number, rnd: Rnd): MathSpec {
+export function taskFamilies(max: number, rnd: Rnd): MathSpec {
   const triples: [number, number, number][] = [];
   for (let guard = 0; triples.length < 4 && guard < 200; guard++) {
     const a = int(rnd, 1, max - 2); const b = int(rnd, 1, max - a);
@@ -286,7 +286,7 @@ function taskFamilies(max: number, rnd: Rnd): MathSpec {
   return { kind: 'task-family', triples };
 }
 
-function neighbors(max: number, rnd: Rnd): MathSpec {
+export function neighbors(max: number, rnd: Rnd): MathSpec {
   const pool = shuffle(Array.from({ length: max - 1 }, (_, i) => i + 1), rnd);
   return { kind: 'neighbors', numbers: pool.slice(0, Math.min(15, pool.length)), max };
 }
@@ -320,4 +320,19 @@ export function extraMathPage(goal: LearningGoal, rnd: Rnd): MathPage | null {
   })();
   if (!options.length) return null;
   return options[Math.floor(rnd() * options.length)]();
+}
+
+/** Vier Rechengeschichten nur mit Plus, nur mit Minus oder gemischt, im Zahlenraum bis `max` (Rechenkurs). */
+export function storySpec(ops: '+' | '−' | 'mix', max: number, rnd: Rnd): MathSpec {
+  const out: { text: string; op: Story['op'] }[] = [];
+  const used = new Set<Story>();
+  for (let i = 0; i < 4; i++) {
+    const plus = ops === '+' || (ops === 'mix' && i % 2 === 0);
+    const list = plus ? ADD_STORIES : SUB_STORIES;
+    const free = list.filter((x) => !used.has(x));
+    const st = free[int(rnd, 0, free.length - 1)];
+    used.add(st);
+    if (plus) { const a = int(rnd, 1, max - 2); const b = int(rnd, 1, max - a); out.push({ op: st.op, text: st.text(a, b) }); } else { const a = int(rnd, 3, max); const b = int(rnd, 1, a - 1); out.push({ op: st.op, text: st.text(a, b) }); }
+  }
+  return { kind: 'story', stories: out };
 }
