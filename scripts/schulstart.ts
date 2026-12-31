@@ -6,6 +6,7 @@ import { renderCourse3 } from '../src/services/readingCourse3Pdf';
 import { plain } from '../src/services/reading';
 import { renderPlan } from '../src/services/schoolStartPdf';
 import { renderSyllableCourse } from '../src/services/syllableCoursePdf';
+import { renderWritingBook } from '../src/services/writingBookPdf';
 
 const dir = process.argv[2] ?? 'schulstart';
 const name = process.argv[3] || undefined;
@@ -20,6 +21,7 @@ const files: [string, Promise<Uint8Array>][] = [
   [`2-silbenkurs-teil-2-alle-buchstaben${suffix}.pdf`, renderSyllableCourse(fonts, { name, part: 2 })],
   [`3-silbenkurs-teil-3-geschichten-und-stift${suffix}.pdf`, renderCourse3(fonts, { name })],
   [`4-rechnen-bis-zum-schulstart${suffix}.pdf`, renderMathCourse(fonts, { name: plainName })],
+  [`5-schreiben-ohne-nachspuren${suffix}.pdf`, renderWritingBook(fonts, { name: plainName })],
 ];
 for (const [file, bytes] of files) {
   const b = await bytes;
