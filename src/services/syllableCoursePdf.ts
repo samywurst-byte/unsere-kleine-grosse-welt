@@ -24,7 +24,7 @@ export const COURSE2_TITLE = 'Alle Buchstaben lesen';
 const titleOf = (part: CoursePart) => (part === 1 ? COURSE_TITLE : `${COURSE2_TITLE} (Silbenkurs Teil 2)`);
 
 export interface CourseOptions {
-  /** Name des Kindes, mit Silbenstrich (Ta-ro). Ohne Namen entsteht die neutrale Fassung. */
+  /** Name des Kindes, mit Silbenstrich (Ti-na). Ohne Namen entsteht die neutrale Fassung. */
   name?: string;
   /** Nur diese Wochen; ohne Angabe das ganze Paket mit Anleitung. */
   weeks?: number[];

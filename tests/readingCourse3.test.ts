@@ -22,7 +22,7 @@ describe('Silbenkurs Teil 3', () => {
 
   it('nutzt nur Buchstaben aus dem Kurs und setzt Silbenstriche in mehrsilbigen Wörtern', () => {
     for (const wk of COURSE3_WEEKS) {
-      const texts = [...wk.story, ...wk.questions.flatMap((q) => [q.q, ...q.options])].map((t) => fill(t, 'Ta-ro'));
+      const texts = [...wk.story, ...wk.questions.flatMap((q) => [q.q, ...q.options])].map((t) => fill(t, 'Ti-na'));
       for (const t of texts) expect(sentenceReadable(t, all), t).toBe(true);
       for (const s of wk.sightWords) expect(canRead(plain(s), all), s).toBe(true);
       // Kein Wort mit mehr als einem Silbenmacher-Block ohne Strich (grobe Prüfung auf vergessene Silbenstriche)
@@ -37,7 +37,7 @@ describe('Silbenkurs Teil 3', () => {
 
   it('baut das PDF', async () => {
     const f = (n: string) => readFileSync(`public/fonts/${n}`);
-    const bytes = await renderCourse3({ regular: f('andika-regular.ttf'), bold: f('andika-bold.ttf'), school: f('grundschrift.ttf') }, { name: 'Ta-ro' });
+    const bytes = await renderCourse3({ regular: f('andika-regular.ttf'), bold: f('andika-bold.ttf'), school: f('grundschrift.ttf') }, { name: 'Ti-na' });
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(course3Pages().length);
   });
 });

@@ -56,7 +56,7 @@ export function sentenceReadable(sentence: string, known: string[]): boolean {
     .every((t) => HELPER_WORDS.includes(t.toLowerCase()) || canRead(t, known));
 }
 
-/** Name als Held der Geschichte: nur wenn er mit den Kurslauten lesbar ist (Ta-ro ja, Ta-a-vi nicht). */
+/** Name als Held der Geschichte: nur wenn er mit den Kurslauten lesbar ist (Ti-na ja, Fe-lix nicht). */
 export function storyHero(name: string | undefined, upTo = 6): string {
   const all = knownUntil(upTo);
   const hyphenated = name?.trim();
